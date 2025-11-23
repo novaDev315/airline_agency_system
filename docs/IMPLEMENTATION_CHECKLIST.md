@@ -2,8 +2,8 @@
 
 > **Quick Reference Guide for Implementation Teams**
 > **Status:** Ready to Execute
-> **Total Tasks:** 95
-> **Estimated Duration:** 13 weeks
+> **Total Tasks:** 110+
+> **Estimated Duration:** 19-23 weeks (3-4 months MVP)
 
 ## Phase 0: Foundation (Week 1) ⏳
 
@@ -177,6 +177,37 @@
 - [ ] Improve cache hit rates
 - [ ] Reduce memory usage
 - [ ] Fix data consistency issues
+
+### PCI-DSS Compliance (SAQ A-EP) 🔒
+- [ ] Implement Stripe tokenization (no card storage)
+- [ ] Disable card logging in application logs
+- [ ] Configure log filtering rules preventing PAN/CVV exposure
+- [ ] Schedule quarterly vulnerability scans
+- [ ] Plan annual penetration testing
+- [ ] Document SAQ A-EP compliance requirements
+- [ ] Network architecture review for CDE isolation
+- [ ] Implement secure transmission (TLS 1.2+)
+- [ ] Configure access control to payment data
+- [ ] Enable audit logging for all payment operations
+- [ ] Verify vendor compliance (Stripe, SendGrid)
+- [ ] Create incident response plan for payment breaches
+
+### GDPR & Privacy Compliance 🔒
+- [ ] Define data retention periods per data type
+- [ ] Implement automated data deletion (audit: 7 years, transactions: 3 years)
+- [ ] Create data retention database table
+- [ ] Implement scheduled deletion job
+- [ ] Create user data deletion endpoint (Right to Erasure - Article 17)
+- [ ] Implement cascade deletion to related records
+- [ ] Anonymize historical audit records
+- [ ] Handle deletion from external services (Stripe, SendGrid)
+- [ ] Create verification process for deletion completion
+- [ ] Define data categories (Personal, Travel, Payment)
+- [ ] Implement data classification
+- [ ] Create encryption for sensitive fields
+- [ ] Document data sharing with airlines
+- [ ] Implement explicit consent for marketing
+- [ ] Create Data Subject Access Request (DSAR) portal
 
 ---
 

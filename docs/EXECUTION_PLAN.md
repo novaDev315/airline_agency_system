@@ -13,11 +13,13 @@ This document provides a detailed, step-by-step execution plan for implementing 
 
 | Phase | Duration | Focus | Complexity |
 |-------|----------|-------|------------|
-| **Phase 0** | 1 week | Foundation & Setup | Low |
-| **Phase 1** | 3 weeks | Core Infrastructure | Medium |
-| **Phase 2** | 4 weeks | Core Services | High |
-| **Phase 3** | 3 weeks | Integration & Testing | High |
-| **Phase 4** | 2 weeks | Frontend & Deployment | Medium |
+| **Phase 0** | 2 weeks | Foundation & Setup | Low |
+| **Phase 1** | 4-5 weeks | Core Infrastructure | Medium |
+| **Phase 2** | 6-7 weeks | Core Services | High |
+| **Phase 3** | 4-5 weeks | Integration & Testing | High |
+| **Phase 4** | 3-4 weeks | Frontend & Deployment | Medium |
+
+> **Total Duration:** 19-23 weeks (aligns with IMPLEMENTATION_PLAN.md 3-4 month MVP target)
 
 ---
 
