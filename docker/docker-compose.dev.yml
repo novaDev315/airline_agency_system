@@ -1,0 +1,212 @@
+# Airline Booking System - Development Docker Compose
+# Version: 1.0.0
+# Use: docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+#
+# Development overrides:
+# - Port mappings for local access
+# - Volume mounts for hot reload
+# - Debug configurations
+# - Mailhog for email testing
+# - Kafka UI for monitoring
+# - pgAdmin for database management
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # PostgreSQL - Development Overrides
+  # =============================================================================
+  postgres:
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_PASSWORD: dev_password_123
+    # Enable logging for debugging
+    command: >
+      postgres
+      -c log_statement=all
+      -c log_duration=on
+      -c log_min_duration_statement=100
+      -c shared_buffers=256MB
+      -c work_mem=64MB
+
+  # =============================================================================
+  # Redis - Development Overrides
+  # =============================================================================
+  redis:
+    ports:
+      - "6379:6379"
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --requirepass dev_redis_123
+      --loglevel verbose
+
+  # =============================================================================
+  # Zookeeper - Development Overrides
+  # =============================================================================
+  zookeeper:
+    ports:
+      - "2181:2181"
+
+  # =============================================================================
+  # Kafka - Development Overrides
+  # =============================================================================
+  kafka:
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092,PLAINTEXT_INTERNAL://kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092,PLAINTEXT_INTERNAL://0.0.0.0:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 24
+
+  # =============================================================================
+  # Schema Registry - Development Overrides
+  # =============================================================================
+  schema-registry:
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_DEBUG: "true"
+
+  # =============================================================================
+  # pgAdmin - Database Management UI
+  # =============================================================================
+  pgadmin:
+    image: dpage/pgadmin4:8.2
+    container_name: airline_pgadmin
+    restart: unless-stopped
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@airline.local
+      PGADMIN_DEFAULT_PASSWORD: admin123
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+    ports:
+      - "5050:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - airline_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # =============================================================================
+  # Redis Commander - Redis Management UI
+  # =============================================================================
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: airline_redis_commander
+    restart: unless-stopped
+    environment:
+      REDIS_HOSTS: local:redis:6379:0:dev_redis_123
+      HTTP_USER: admin
+      HTTP_PASSWORD: admin123
+    ports:
+      - "8082:8081"
+    networks:
+      - airline_network
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # =============================================================================
+  # Kafka UI - Kafka Management & Monitoring
+  # =============================================================================
+  kafka-ui:
+    image: provectuslabs/kafka-ui:v0.7.1
+    container_name: airline_kafka_ui
+    restart: unless-stopped
+    environment:
+      KAFKA_CLUSTERS_0_NAME: airline-dev
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+      DYNAMIC_CONFIG_ENABLED: "true"
+    ports:
+      - "8083:8080"
+    networks:
+      - airline_network
+    depends_on:
+      kafka:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+
+  # =============================================================================
+  # Mailhog - Email Testing (SMTP Server + Web UI)
+  # =============================================================================
+  mailhog:
+    image: mailhog/mailhog:v1.0.1
+    container_name: airline_mailhog
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP Server
+      - "8025:8025"   # Web UI
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "1025"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # =============================================================================
+  # Flyway - Database Migrations Runner
+  # =============================================================================
+  flyway:
+    image: flyway/flyway:9.22
+    container_name: airline_flyway
+    command: >
+      -url=jdbc:postgresql://postgres:5432/airline_booking
+      -user=booking_user
+      -password=dev_password_123
+      -locations=filesystem:/flyway/sql
+      -connectRetries=10
+      migrate
+    volumes:
+      - ../infrastructure/flyway/migrations:/flyway/sql:ro
+    networks:
+      - airline_network
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # =============================================================================
+  # Mock GDS Server (WireMock) - For Development/Testing
+  # =============================================================================
+  mock-gds:
+    image: wiremock/wiremock:3.3.1
+    container_name: airline_mock_gds
+    restart: unless-stopped
+    ports:
+      - "8084:8080"
+    volumes:
+      - ../services/flight-search-service/src/test/resources/wiremock:/home/wiremock:ro
+    command: >
+      --verbose
+      --global-response-templating
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/__admin || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+# =============================================================================
+# Additional Volumes for Development
+# =============================================================================
+volumes:
+  pgadmin_data:
+    driver: local
+    name: airline_pgadmin_data

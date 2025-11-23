@@ -1,0 +1,293 @@
+# Airline Booking System - Production-like Docker Compose
+# Version: 1.0.0
+# Use: docker-compose up -d
+#
+# This configuration mirrors production setup with:
+# - PostgreSQL 16 with persistence
+# - Redis 7.2 for caching
+# - Apache Kafka 3.6 with Zookeeper
+# - Confluent Schema Registry
+# - All services with health checks
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # PostgreSQL 16 - Primary Database
+  # =============================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: airline_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: airline_booking
+      POSTGRES_USER: booking_user
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-booking_secret_2024}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=en_US.UTF-8"
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ../infrastructure/flyway/migrations:/docker-entrypoint-initdb.d:ro
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booking_user -d airline_booking"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # =============================================================================
+  # Redis 7.2 - Caching & Session Store
+  # =============================================================================
+  redis:
+    image: redis:7.2-alpine
+    container_name: airline_redis
+    restart: unless-stopped
+    command: >
+      redis-server
+      --appendonly yes
+      --appendfsync everysec
+      --maxmemory 512mb
+      --maxmemory-policy allkeys-lru
+      --tcp-keepalive 300
+      --timeout 0
+      --requirepass ${REDIS_PASSWORD:-redis_secret_2024}
+    volumes:
+      - redis_data:/data
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redis_secret_2024}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 768M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # =============================================================================
+  # Zookeeper - Kafka Coordination
+  # =============================================================================
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.3
+    container_name: airline_zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_INIT_LIMIT: 5
+      ZOOKEEPER_SYNC_LIMIT: 2
+      ZOOKEEPER_MAX_CLIENT_CNXNS: 60
+      KAFKA_JMX_PORT: 9999
+      KAFKA_JMX_HOSTNAME: localhost
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+      - zookeeper_log:/var/lib/zookeeper/log
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep imok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # =============================================================================
+  # Apache Kafka 3.6 - Event Streaming
+  # =============================================================================
+  kafka:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: airline_kafka
+    restart: unless-stopped
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_INTERNAL://kafka:29092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_INTERNAL://0.0.0.0:29092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_LOG_RETENTION_BYTES: 1073741824
+      KAFKA_MESSAGE_MAX_BYTES: 10485760
+      KAFKA_JMX_PORT: 9101
+      KAFKA_JMX_HOSTNAME: localhost
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '1.0'
+        reservations:
+          memory: 512M
+          cpus: '0.5'
+
+  # =============================================================================
+  # Confluent Schema Registry - Event Schema Management
+  # =============================================================================
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.5.3
+    container_name: airline_schema_registry
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL: BACKWARD
+      SCHEMA_REGISTRY_DEBUG: "false"
+    networks:
+      - airline_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/subjects || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+        reservations:
+          memory: 256M
+          cpus: '0.25'
+
+  # =============================================================================
+  # Kafka Topic Initialization
+  # =============================================================================
+  kafka-init:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: airline_kafka_init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command: |
+      "
+      echo 'Creating Kafka topics...'
+
+      # Booking events topic - high volume, 10 partitions
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka:9092 \
+        --topic booking-events \
+        --partitions 10 \
+        --replication-factor 1 \
+        --config retention.ms=2592000000 \
+        --config cleanup.policy=delete
+
+      # Payment events topic - 5 partitions, longer retention
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka:9092 \
+        --topic payment-events \
+        --partitions 5 \
+        --replication-factor 1 \
+        --config retention.ms=7776000000 \
+        --config cleanup.policy=delete
+
+      # Notification events topic - 3 partitions
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka:9092 \
+        --topic notification-events \
+        --partitions 3 \
+        --replication-factor 1 \
+        --config retention.ms=604800000 \
+        --config cleanup.policy=delete
+
+      # Flight search events topic
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka:9092 \
+        --topic flight-search-events \
+        --partitions 5 \
+        --replication-factor 1 \
+        --config retention.ms=86400000 \
+        --config cleanup.policy=delete
+
+      # Dead letter queue
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka:9092 \
+        --topic dead-letter-queue \
+        --partitions 3 \
+        --replication-factor 1 \
+        --config retention.ms=2592000000 \
+        --config cleanup.policy=delete
+
+      echo 'Kafka topics created successfully!'
+      kafka-topics --list --bootstrap-server kafka:9092
+      "
+    networks:
+      - airline_network
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  airline_network:
+    driver: bridge
+    ipam:
+      driver: default
+      config:
+        - subnet: 172.28.0.0/16
+
+# =============================================================================
+# Volumes - Persistent Storage
+# =============================================================================
+volumes:
+  postgres_data:
+    driver: local
+    name: airline_postgres_data
+  redis_data:
+    driver: local
+    name: airline_redis_data
+  zookeeper_data:
+    driver: local
+    name: airline_zookeeper_data
+  zookeeper_log:
+    driver: local
+    name: airline_zookeeper_log
+  kafka_data:
+    driver: local
+    name: airline_kafka_data

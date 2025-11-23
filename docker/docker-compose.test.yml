@@ -1,0 +1,299 @@
+# Airline Booking System - Testing Docker Compose
+# Version: 1.0.0
+# Use: docker-compose -f docker-compose.test.yml up -d
+#
+# Testing configuration:
+# - Testcontainers-compatible setup
+# - Ephemeral data (no persistent volumes)
+# - Faster startup configuration
+# - Minimal resource allocation
+# - Port randomization support
+
+version: '3.8'
+
+services:
+  # =============================================================================
+  # PostgreSQL - Test Configuration
+  # =============================================================================
+  postgres-test:
+    image: postgres:16-alpine
+    container_name: airline_postgres_test
+    restart: "no"
+    environment:
+      POSTGRES_DB: airline_booking_test
+      POSTGRES_USER: test_user
+      POSTGRES_PASSWORD: test_password
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    # No persistent volumes - ephemeral data
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+    networks:
+      - airline_test_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U test_user -d airline_booking_test"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    # Faster startup - reduced shared memory and work memory
+    command: >
+      postgres
+      -c shared_buffers=64MB
+      -c work_mem=16MB
+      -c maintenance_work_mem=32MB
+      -c fsync=off
+      -c synchronous_commit=off
+      -c full_page_writes=off
+      -c max_connections=50
+      -c log_statement=none
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.5'
+
+  # =============================================================================
+  # Redis - Test Configuration
+  # =============================================================================
+  redis-test:
+    image: redis:7.2-alpine
+    container_name: airline_redis_test
+    restart: "no"
+    # No persistent volumes - ephemeral data
+    tmpfs:
+      - /data
+    ports:
+      - "6380:6379"
+    networks:
+      - airline_test_network
+    command: >
+      redis-server
+      --appendonly no
+      --save ""
+      --maxmemory 64mb
+      --maxmemory-policy allkeys-lru
+      --loglevel warning
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+          cpus: '0.25'
+
+  # =============================================================================
+  # Zookeeper - Test Configuration
+  # =============================================================================
+  zookeeper-test:
+    image: confluentinc/cp-zookeeper:7.5.3
+    container_name: airline_zookeeper_test
+    restart: "no"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      KAFKA_HEAP_OPTS: "-Xmx256m -Xms128m"
+    tmpfs:
+      - /var/lib/zookeeper/data
+      - /var/lib/zookeeper/log
+    ports:
+      - "2182:2181"
+    networks:
+      - airline_test_network
+    healthcheck:
+      test: ["CMD-SHELL", "echo ruok | nc localhost 2181 | grep imok"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
+  # =============================================================================
+  # Kafka - Test Configuration
+  # =============================================================================
+  kafka-test:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: airline_kafka_test
+    restart: "no"
+    depends_on:
+      zookeeper-test:
+        condition: service_healthy
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper-test:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-test:9092,PLAINTEXT_HOST://localhost:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_NUM_PARTITIONS: 1
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 1
+      KAFKA_LOG_RETENTION_HOURS: 1
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+      KAFKA_MESSAGE_MAX_BYTES: 1048576
+    tmpfs:
+      - /var/lib/kafka/data
+    ports:
+      - "9093:9093"
+    networks:
+      - airline_test_network
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: '0.5'
+
+  # =============================================================================
+  # Schema Registry - Test Configuration
+  # =============================================================================
+  schema-registry-test:
+    image: confluentinc/cp-schema-registry:7.5.3
+    container_name: airline_schema_registry_test
+    restart: "no"
+    depends_on:
+      kafka-test:
+        condition: service_healthy
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry-test
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka-test:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+      SCHEMA_REGISTRY_HEAP_OPTS: "-Xmx256m -Xms128m"
+    ports:
+      - "8085:8081"
+    networks:
+      - airline_test_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/subjects || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
+  # =============================================================================
+  # Kafka Test Topics Initialization
+  # =============================================================================
+  kafka-test-init:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: airline_kafka_test_init
+    depends_on:
+      kafka-test:
+        condition: service_healthy
+    restart: "no"
+    entrypoint: ["/bin/bash", "-c"]
+    command: |
+      "
+      echo 'Creating test Kafka topics...'
+
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka-test:9092 \
+        --topic booking-events \
+        --partitions 1 \
+        --replication-factor 1
+
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka-test:9092 \
+        --topic payment-events \
+        --partitions 1 \
+        --replication-factor 1
+
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka-test:9092 \
+        --topic notification-events \
+        --partitions 1 \
+        --replication-factor 1
+
+      kafka-topics --create --if-not-exists \
+        --bootstrap-server kafka-test:9092 \
+        --topic dead-letter-queue \
+        --partitions 1 \
+        --replication-factor 1
+
+      echo 'Test Kafka topics created!'
+      "
+    networks:
+      - airline_test_network
+
+  # =============================================================================
+  # Flyway - Test Database Migrations
+  # =============================================================================
+  flyway-test:
+    image: flyway/flyway:9.22
+    container_name: airline_flyway_test
+    restart: "no"
+    command: >
+      -url=jdbc:postgresql://postgres-test:5432/airline_booking_test
+      -user=test_user
+      -password=test_password
+      -locations=filesystem:/flyway/sql
+      -connectRetries=15
+      -cleanDisabled=false
+      clean migrate
+    volumes:
+      - ../infrastructure/flyway/migrations:/flyway/sql:ro
+    networks:
+      - airline_test_network
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+
+  # =============================================================================
+  # WireMock - Mock External Services for Testing
+  # =============================================================================
+  wiremock:
+    image: wiremock/wiremock:3.3.1
+    container_name: airline_wiremock_test
+    restart: "no"
+    ports:
+      - "8086:8080"
+    command: >
+      --verbose
+      --global-response-templating
+      --disable-banner
+    networks:
+      - airline_test_network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/__admin || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.25'
+
+# =============================================================================
+# Networks
+# =============================================================================
+networks:
+  airline_test_network:
+    driver: bridge
+    name: airline_test_network
+
+# =============================================================================
+# No Volumes - All data is ephemeral for testing
+# =============================================================================
