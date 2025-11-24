@@ -1,0 +1,246 @@
+# =============================================================================
+# User Service Configuration
+# =============================================================================
+server:
+  port: 8081
+  shutdown: graceful
+  error:
+    include-message: always
+    include-binding-errors: always
+
+spring:
+  application:
+    name: user-service
+
+  # =============================================================================
+  # Database Configuration
+  # =============================================================================
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:airline_booking}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      pool-name: user-service-pool
+      maximum-pool-size: 10
+      minimum-idle: 5
+      idle-timeout: 300000
+      connection-timeout: 20000
+      max-lifetime: 1200000
+      leak-detection-threshold: 60000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+        default_schema: users
+
+  # =============================================================================
+  # Flyway Migration
+  # =============================================================================
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+    schemas: users
+    default-schema: users
+
+  # =============================================================================
+  # Redis Cache Configuration
+  # =============================================================================
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 2
+          max-wait: 1000ms
+
+  # =============================================================================
+  # Jackson Configuration
+  # =============================================================================
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: false
+    deserialization:
+      fail-on-unknown-properties: false
+    default-property-inclusion: non_null
+    date-format: yyyy-MM-dd'T'HH:mm:ss.SSSZ
+
+  # =============================================================================
+  # Lifecycle Configuration
+  # =============================================================================
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+# =============================================================================
+# JWT Security Configuration
+# =============================================================================
+jwt:
+  secret: ${JWT_SECRET:your-256-bit-secret-key-here-make-sure-its-long-enough-for-hs256}
+  access-token-expiry: ${JWT_ACCESS_EXPIRY:900000}   # 15 minutes in milliseconds
+  refresh-token-expiry: ${JWT_REFRESH_EXPIRY:2592000000}  # 30 days in milliseconds
+  issuer: airline-booking-system
+
+# =============================================================================
+# Application Security Settings
+# =============================================================================
+app:
+  security:
+    max-failed-attempts: ${MAX_FAILED_ATTEMPTS:5}
+    verification-token-expiry-hours: ${VERIFICATION_TOKEN_EXPIRY_HOURS:24}
+    password-reset-token-expiry-hours: ${PASSWORD_RESET_TOKEN_EXPIRY_HOURS:1}
+    session:
+      max-sessions-per-user: ${MAX_SESSIONS_PER_USER:10}
+
+# =============================================================================
+# Actuator & Monitoring
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  health:
+    db:
+      enabled: true
+    redis:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+      environment: ${ENVIRONMENT:dev}
+
+# =============================================================================
+# Logging Configuration
+# =============================================================================
+logging:
+  level:
+    root: INFO
+    com.airline.user: DEBUG
+    org.springframework.security: INFO
+    org.hibernate.SQL: DEBUG
+    org.hibernate.type.descriptor.sql.BasicBinder: TRACE
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+# =============================================================================
+# API Documentation (OpenAPI/Swagger)
+# =============================================================================
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+    enabled: true
+  swagger-ui:
+    path: /swagger-ui.html
+    enabled: true
+    operations-sorter: method
+    tags-sorter: alpha
+    display-request-duration: true
+  show-actuator: false
+  default-produces-media-type: application/json
+
+---
+# =============================================================================
+# Development Profile
+# =============================================================================
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+  jpa:
+    show-sql: true
+    hibernate:
+      ddl-auto: update
+
+logging:
+  level:
+    com.airline.user: DEBUG
+    org.hibernate.SQL: DEBUG
+
+---
+# =============================================================================
+# Test Profile
+# =============================================================================
+spring:
+  config:
+    activate:
+      on-profile: test
+
+  datasource:
+    url: jdbc:h2:mem:testdb;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  flyway:
+    enabled: false
+
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+jwt:
+  secret: test-secret-key-for-testing-purposes-only-must-be-at-least-256-bits
+
+logging:
+  level:
+    root: WARN
+    com.airline.user: DEBUG
+
+---
+# =============================================================================
+# Production Profile
+# =============================================================================
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+  jpa:
+    show-sql: false
+    hibernate:
+      ddl-auto: validate
+
+logging:
+  level:
+    root: WARN
+    com.airline.user: INFO
+    org.springframework.security: WARN
+
+management:
+  endpoint:
+    health:
+      show-details: never

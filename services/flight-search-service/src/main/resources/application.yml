@@ -1,0 +1,218 @@
+# =============================================================================
+# Flight Search Service Configuration
+# =============================================================================
+
+server:
+  port: ${SERVER_PORT:8082}
+  shutdown: graceful
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: flight-search-service
+
+  # Jackson Configuration
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+      indent-output: true
+    deserialization:
+      fail-on-unknown-properties: false
+    default-property-inclusion: non_null
+
+  # Redis Configuration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 5000ms
+      lettuce:
+        pool:
+          max-active: 10
+          max-idle: 5
+          min-idle: 2
+          max-wait: 3000ms
+
+  # Lifecycle
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
+# =============================================================================
+# Amadeus GDS Configuration
+# =============================================================================
+amadeus:
+  enabled: ${AMADEUS_ENABLED:false}
+  api-key: ${AMADEUS_API_KEY:test-api-key}
+  api-secret: ${AMADEUS_API_SECRET:test-api-secret}
+  base-url: ${AMADEUS_BASE_URL:https://test.api.amadeus.com}
+  connect-timeout-ms: 5000
+  read-timeout-ms: 10000
+  write-timeout-ms: 5000
+
+# =============================================================================
+# Caching Configuration
+# =============================================================================
+cache:
+  flight-search-ttl: ${CACHE_FLIGHT_SEARCH_TTL:14400}  # 4 hours in seconds
+  airport-ttl: ${CACHE_AIRPORT_TTL:86400}              # 24 hours in seconds
+  airline-ttl: ${CACHE_AIRLINE_TTL:86400}              # 24 hours in seconds
+
+# =============================================================================
+# Resilience4j Configuration
+# =============================================================================
+resilience4j:
+  circuitbreaker:
+    instances:
+      gds:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - com.airline.flightsearch.exception.GdsServiceException
+          - java.util.concurrent.TimeoutException
+          - java.io.IOException
+        ignore-exceptions:
+          - com.airline.flightsearch.exception.FlightNotFoundException
+      amadeus:
+        register-health-indicator: true
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 30s
+        permitted-number-of-calls-in-half-open-state: 3
+
+  retry:
+    instances:
+      gds:
+        max-attempts: 3
+        wait-duration: 1s
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - com.airline.flightsearch.exception.GdsServiceException
+          - java.util.concurrent.TimeoutException
+          - java.io.IOException
+        ignore-exceptions:
+          - com.airline.flightsearch.exception.FlightNotFoundException
+
+  timelimiter:
+    instances:
+      gds:
+        timeout-duration: 10s
+        cancel-running-future: true
+
+# =============================================================================
+# Management & Actuator Configuration
+# =============================================================================
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus,circuitbreakers,caches
+      base-path: /actuator
+  endpoint:
+    health:
+      show-details: always
+      show-components: always
+  health:
+    circuitbreakers:
+      enabled: true
+    redis:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    export:
+      prometheus:
+        enabled: true
+
+# =============================================================================
+# OpenAPI/Swagger Configuration
+# =============================================================================
+springdoc:
+  api-docs:
+    enabled: true
+    path: /api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+# =============================================================================
+# Logging Configuration
+# =============================================================================
+logging:
+  level:
+    root: INFO
+    com.airline.flightsearch: DEBUG
+    org.springframework.web: INFO
+    org.springframework.data.redis: INFO
+    io.github.resilience4j: INFO
+    io.lettuce: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-}] %logger{36} - %msg%n"
+
+---
+# =============================================================================
+# Development Profile
+# =============================================================================
+spring:
+  config:
+    activate:
+      on-profile: dev
+
+logging:
+  level:
+    com.airline.flightsearch: DEBUG
+    org.springframework.web: DEBUG
+
+---
+# =============================================================================
+# Test Profile
+# =============================================================================
+spring:
+  config:
+    activate:
+      on-profile: test
+
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+logging:
+  level:
+    root: WARN
+    com.airline.flightsearch: DEBUG
+
+---
+# =============================================================================
+# Production Profile
+# =============================================================================
+spring:
+  config:
+    activate:
+      on-profile: prod
+
+amadeus:
+  enabled: true
+  base-url: https://api.amadeus.com
+
+logging:
+  level:
+    root: WARN
+    com.airline.flightsearch: INFO
+
+management:
+  endpoint:
+    health:
+      show-details: when_authorized

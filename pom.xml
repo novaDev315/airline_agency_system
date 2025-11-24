@@ -32,6 +32,7 @@
         <!-- Shared Libraries -->
         <module>shared/common-dto</module>
         <module>shared/security-lib</module>
+        <module>shared/event-schemas</module>
 
         <!-- Microservices -->
         <module>services/api-gateway</module>
@@ -164,6 +165,12 @@
             <dependency>
                 <groupId>com.airline</groupId>
                 <artifactId>security-lib</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.airline</groupId>
+                <artifactId>event-schemas</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

@@ -1,0 +1,23 @@
+{
+  "request": {
+    "method": "POST",
+    "urlPath": "/v1/security/oauth2/token"
+  },
+  "response": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "jsonBody": {
+      "type": "amadeusOAuth2Token",
+      "username": "test@example.com",
+      "application_name": "Test Application",
+      "client_id": "test-client-id",
+      "token_type": "Bearer",
+      "access_token": "test-access-token-12345",
+      "expires_in": 1799,
+      "state": "approved",
+      "scope": ""
+    }
+  }
+}
