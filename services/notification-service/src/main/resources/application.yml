@@ -1,0 +1,116 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: notification-service
+
+  datasource:
+    url: jdbc:postgresql://localhost:5432/airline_booking
+    username: ${DB_USERNAME:airline_user}
+    password: ${DB_PASSWORD:airline_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 30000
+      idle-timeout: 600000
+      max-lifetime: 1800000
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+        jdbc:
+          batch_size: 20
+        order_inserts: true
+        order_updates: true
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: com.airline.*
+    listener:
+      ack-mode: manual
+
+  thymeleaf:
+    cache: false
+    mode: HTML
+    encoding: UTF-8
+    prefix: classpath:/templates/
+    suffix: .html
+
+# SendGrid Configuration
+sendgrid:
+  api-key: ${SENDGRID_API_KEY:SG.xxx}
+  from-email: ${SENDGRID_FROM_EMAIL:noreply@airline.com}
+  from-name: ${SENDGRID_FROM_NAME:Airline Booking System}
+
+# Twilio Configuration
+twilio:
+  account-sid: ${TWILIO_ACCOUNT_SID:ACxxx}
+  auth-token: ${TWILIO_AUTH_TOKEN:xxx}
+  from-number: ${TWILIO_FROM_NUMBER:+1234567890}
+
+# Notification Configuration
+notification:
+  max-retry-count: ${NOTIFICATION_MAX_RETRY_COUNT:5}
+  retry-delay-seconds: ${NOTIFICATION_RETRY_DELAY_SECONDS:60}
+
+# Circuit Breaker Configuration
+resilience4j:
+  circuitbreaker:
+    instances:
+      sendgrid:
+        sliding-window-size: 100
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60000
+        permitted-number-of-calls-in-half-open-state: 10
+        minimum-number-of-calls: 10
+        automatic-transition-from-open-to-half-open-enabled: true
+      twilio:
+        sliding-window-size: 100
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 60000
+        permitted-number-of-calls-in-half-open-state: 10
+        minimum-number-of-calls: 10
+        automatic-transition-from-open-to-half-open-enabled: true
+
+# Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: always
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# Logging Configuration
+logging:
+  level:
+    root: INFO
+    com.airline.notification: DEBUG
+    org.springframework.kafka: INFO
+    org.hibernate: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: logs/notification-service.log
+    max-size: 10MB
+    max-history: 30

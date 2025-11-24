@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Cancelled</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #dc3545;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #dc3545;
+            margin: 0;
+            font-size: 28px;
+        }
+        .booking-ref {
+            background-color: #f8d7da;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .booking-ref h2 {
+            margin: 0;
+            color: #dc3545;
+            font-size: 24px;
+        }
+        .cancellation-info {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        .detail-label {
+            font-weight: bold;
+            color: #6c757d;
+        }
+        .detail-value {
+            color: #333;
+        }
+        .refund-amount {
+            background-color: #28a745;
+            color: white;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        .info-box {
+            background-color: #d1ecf1;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #17a2b8;
+            margin: 20px 0;
+        }
+        .footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 2px solid #dee2e6;
+            margin-top: 30px;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Booking Cancelled</h1>
+        </div>
+
+        <div class="booking-ref">
+            <p style="margin: 0; font-size: 14px; color: #721c24;">Booking Reference</p>
+            <h2 th:text="${bookingReference}">ABC123XYZ</h2>
+        </div>
+
+        <p style="text-align: center; font-size: 16px; color: #6c757d;">
+            Your booking has been successfully cancelled.
+        </p>
+
+        <div class="cancellation-info">
+            <h3 style="margin-top: 0; color: #dc3545;">Cancellation Details</h3>
+            <div class="detail-row">
+                <span class="detail-label">Passenger Name:</span>
+                <span class="detail-value" th:text="${passengerName}">John Doe</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Cancellation Date:</span>
+                <span class="detail-value" th:text="${cancellationDate}">2025-11-24</span>
+            </div>
+        </div>
+
+        <div class="refund-amount">
+            Refund Amount: <span th:text="${refundAmount}">$500.00</span>
+        </div>
+
+        <div class="info-box">
+            <p style="margin: 0; font-size: 14px;"><strong>Refund Processing:</strong></p>
+            <p style="margin: 10px 0 0 0; font-size: 14px;">
+                Your refund will be processed within <strong th:text="${refundTimeline}">7-10 business days</strong>.
+                The amount will be credited back to your original payment method.
+            </p>
+        </div>
+
+        <div style="background-color: #fff3cd; padding: 15px; border-radius: 5px; border-left: 4px solid #ffc107; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px;"><strong>Note:</strong> If you don't see the refund after the specified period, please contact our support team.</p>
+        </div>
+
+        <div class="footer">
+            <p>We're sorry to see you go!</p>
+            <p style="font-size: 12px; margin-top: 10px;">
+                If you have any questions about your cancellation or refund, please contact our support team.<br>
+                This is an automated email, please do not reply.
+            </p>
+        </div>
+    </div>
+</body>
+</html>

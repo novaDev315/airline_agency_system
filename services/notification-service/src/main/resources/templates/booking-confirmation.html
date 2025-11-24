@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Booking Confirmation</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            max-width: 600px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .header {
+            text-align: center;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #007bff;
+            margin-bottom: 30px;
+        }
+        .header h1 {
+            color: #007bff;
+            margin: 0;
+            font-size: 28px;
+        }
+        .booking-ref {
+            background-color: #e9f5ff;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+        .booking-ref h2 {
+            margin: 0;
+            color: #007bff;
+            font-size: 24px;
+        }
+        .flight-details {
+            background-color: #f8f9fa;
+            padding: 20px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+        .detail-row:last-child {
+            border-bottom: none;
+        }
+        .detail-label {
+            font-weight: bold;
+            color: #6c757d;
+        }
+        .detail-value {
+            color: #333;
+        }
+        .route {
+            text-align: center;
+            margin: 20px 0;
+            font-size: 18px;
+        }
+        .route .city {
+            font-weight: bold;
+            color: #007bff;
+        }
+        .total-amount {
+            background-color: #28a745;
+            color: white;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            margin: 20px 0;
+        }
+        .footer {
+            text-align: center;
+            padding-top: 20px;
+            border-top: 2px solid #dee2e6;
+            margin-top: 30px;
+            color: #6c757d;
+            font-size: 14px;
+        }
+        @media only screen and (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+            .container {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Booking Confirmation</h1>
+        </div>
+
+        <div class="booking-ref">
+            <p style="margin: 0; font-size: 14px; color: #6c757d;">Booking Reference</p>
+            <h2 th:text="${bookingReference}">ABC123XYZ</h2>
+        </div>
+
+        <div class="route">
+            <span class="city" th:text="${departureCity}">New York</span>
+            <span> ✈ </span>
+            <span class="city" th:text="${arrivalCity}">London</span>
+        </div>
+
+        <div class="flight-details">
+            <h3 style="margin-top: 0; color: #007bff;">Flight Details</h3>
+            <div class="detail-row">
+                <span class="detail-label">Passenger Name:</span>
+                <span class="detail-value" th:text="${passengerName}">John Doe</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Flight Number:</span>
+                <span class="detail-value" th:text="${flightNumber}">AA100</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Departure:</span>
+                <span class="detail-value" th:text="${departureTime}">2025-12-01 10:00</span>
+            </div>
+            <div class="detail-row">
+                <span class="detail-label">Arrival:</span>
+                <span class="detail-value" th:text="${arrivalTime}">2025-12-01 22:00</span>
+            </div>
+            <div class="detail-row" th:if="${seatNumber}">
+                <span class="detail-label">Seat Number:</span>
+                <span class="detail-value" th:text="${seatNumber}">12A</span>
+            </div>
+        </div>
+
+        <div class="total-amount">
+            Total Paid: <span th:text="${totalAmount}">$500.00</span>
+        </div>
+
+        <div style="text-align: center; margin: 20px 0;">
+            <p style="color: #6c757d; margin-bottom: 10px;">Your Mobile Boarding Pass</p>
+            <div th:if="${boardingPass}" style="background-color: #f8f9fa; padding: 20px; border-radius: 5px;">
+                <p style="margin: 0; color: #28a745; font-weight: bold;">QR Code Here</p>
+                <p style="margin: 5px 0 0 0; font-size: 12px; color: #6c757d;">Show this at the gate</p>
+            </div>
+        </div>
+
+        <div style="background-color: #fff3cd; padding: 15px; border-radius: 5px; border-left: 4px solid #ffc107; margin: 20px 0;">
+            <p style="margin: 0; font-size: 14px;"><strong>Important:</strong> Please arrive at the airport at least 2 hours before departure for international flights.</p>
+        </div>
+
+        <div class="footer">
+            <p>Thank you for choosing our airline!</p>
+            <p style="font-size: 12px; margin-top: 10px;">
+                If you have any questions, please contact our support team.<br>
+                This is an automated email, please do not reply.
+            </p>
+        </div>
+    </div>
+</body>
+</html>

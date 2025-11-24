@@ -1,0 +1,27 @@
+package com.airline.booking.kafka.event;
+
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.UUID;
+
+/**
+ * Event consumed when payment is authorized
+ */
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+public class PaymentAuthorizedEvent {
+
+    private UUID bookingId;
+    private String paymentIntentId;
+    private BigDecimal amount;
+    private String currency;
+    private String paymentMethodId;
+    private LocalDateTime timestamp;
+}
